@@ -6,21 +6,34 @@ import java.util.Map;
 
 public class OrderService {
 
-    private final DiscountCalculator discountCalculator =
-            new DiscountCalculator();
+ private final DiscountCalculator discountCalculator;
+private final TaxCalculator taxCalculator;
+private final OrderRepository orderRepository;
+private final NotificationService emailNotification;
+private final NotificationService smsNotification;
+public OrderService() {
+    this(
+        new DiscountCalculator(),
+        new TaxCalculator(),
+        new FileOrderRepository(),
+        new EmailNotification(),
+        new SMSNotification()
+    );
+}
 
-    private final TaxCalculator taxCalculator =
-            new TaxCalculator();
+public OrderService(
+        DiscountCalculator discountCalculator,
+        TaxCalculator taxCalculator,
+        OrderRepository orderRepository,
+        NotificationService emailNotification,
+        NotificationService smsNotification) {
 
-    private final OrderRepository orderRepository =
-            new FileOrderRepository();
-
-    private final NotificationService emailNotification =
-            new EmailNotification();
-
-    private final NotificationService smsNotification =
-            new SMSNotification();
-
+    this.discountCalculator = discountCalculator;
+    this.taxCalculator = taxCalculator;
+    this.orderRepository = orderRepository;
+    this.emailNotification = emailNotification;
+    this.smsNotification = smsNotification;
+}
     public boolean processOrder(Map<String, Object> orderData) {
 
         if (orderData == null || orderData.isEmpty()) {
