@@ -51,8 +51,10 @@ The original `OrderBillingEngine.java` contains the following code smells:
 
 ---
 
+
+
 # Conclusion
 
-The original OrderBillingEngine contains several code smells and violates important SOLID principles. These problems make the program difficult to understand, maintain, and extend.
+The original OrderBillingEngine contained several code smells and violated important SOLID principles. These problems made the program difficult to understand, maintain, and extend.
 
-To solve these problems, the code will be refactored into smaller and focused classes. The Strategy Pattern and SOLID principles will be applied to make the software more organized, flexible, and maintainable.
+To solve these problems, the code was refactored into smaller and focused classes. The Strategy Pattern and SOLID principles were applied to make the software more organized, flexible, and maintainable.
