@@ -1,0 +1,144 @@
+
+package com.uet.legacy;
+
+import java.util.List;
+import java.util.Map;
+
+public class OrderService {
+
+    private final DiscountCalculator discountCalculator =
+            new DiscountCalculator();
+
+    private final TaxCalculator taxCalculator =
+            new TaxCalculator();
+
+    private final OrderRepository orderRepository =
+            new FileOrderRepository();
+
+    private final NotificationService emailNotification =
+            new EmailNotification();
+
+    private final NotificationService smsNotification =
+            new SMSNotification();
+
+    public boolean processOrder(Map<String, Object> orderData) {
+
+        if (orderData == null || orderData.isEmpty()) {
+            System.out.println("Error: Order data is empty!");
+            return false;
+        }
+
+        String email = (String) orderData.get("customerEmail");
+
+        if (email == null || !email.contains("@")) {
+            System.out.println("Error: Invalid customer email!");
+            return false;
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items =
+                (List<Map<String, Object>>) orderData.get("items");
+
+        if (items == null || items.isEmpty()) {
+            System.out.println("Error: Cart has no items!");
+            return false;
+        }
+
+        double rawTotal = 0.0;
+
+        for (Map<String, Object> item : items) {
+
+            if (item == null ||
+                !item.containsKey("price") ||
+                !item.containsKey("quantity")) {
+                System.out.println("Error: Missing item price or quantity!");
+                return false;
+            }
+
+            double price = ((Number) item.get("price")).doubleValue();
+            int quantity = ((Number) item.get("quantity")).intValue();
+
+            if (price <= 0 || quantity <= 0) {
+                System.out.println("Error: Invalid price or quantity!");
+                return false;
+            }
+
+            rawTotal += price * quantity;
+        }
+
+        String customerType =
+                (String) orderData.getOrDefault("customerType", "REGULAR");
+
+        double discount = discountCalculator.calculateDiscount(
+                rawTotal, customerType, items);
+
+        double netAmount = rawTotal - discount;
+
+        String country =
+                (String) orderData.getOrDefault("country", "PK");
+
+        double tax = taxCalculator.calculateTax(netAmount, country);
+
+        double payableAmount = netAmount + tax;
+
+        String paymentMethod =
+                (String) orderData.getOrDefault("paymentMethod", "CASH");
+
+        PaymentStrategy paymentStrategy;
+
+        switch (paymentMethod) {
+
+            case "CREDIT_CARD":
+                String cardNumber =
+                        (String) orderData.getOrDefault("cardNumber", "");
+
+                if (!cardNumber.matches("\\d{16}")) {
+                    System.out.println("Card declined: Must be 16 digits.");
+                    return false;
+                }
+
+                paymentStrategy = new CreditCardPayment();
+                break;
+
+            case "EASYPAISA":
+                String mobileNumber =
+                        (String) orderData.getOrDefault("mobileNumber", "");
+
+                if (!mobileNumber.matches("03\\d{9}")) {
+                    System.out.println("EasyPaisa failed: Invalid mobile number.");
+                    return false;
+                }
+
+                paymentStrategy = new EasyPaisaPayment();
+                break;
+
+            case "CASH_ON_DELIVERY":
+                paymentStrategy = new CashOnDeliveryPayment();
+                break;
+
+            default:
+                System.out.println("Error: Unsupported payment method!");
+                return false;
+        }
+
+        if (!paymentStrategy.pay(payableAmount)) {
+            return false;
+        }
+
+        orderRepository.saveOrder(orderData);
+
+        String message = "Your order is confirmed! Payable amount: PKR "
+                + String.format("%.2f", payableAmount);
+
+        String notifyChannel =
+                (String) orderData.getOrDefault("notifyChannel", "EMAIL");
+
+        if (notifyChannel.equals("EMAIL")) {
+            emailNotification.sendNotification(message);
+        } else if (notifyChannel.equals("SMS")) {
+            smsNotification.sendNotification(message);
+        }
+
+        return true;
+    }
+}
