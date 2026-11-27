@@ -6,34 +6,38 @@ import java.util.Map;
 
 public class OrderService {
 
- private final DiscountCalculator discountCalculator;
-private final TaxCalculator taxCalculator;
-private final OrderRepository orderRepository;
-private final NotificationService emailNotification;
-private final NotificationService smsNotification;
-public OrderService() {
-    this(
-        new DiscountCalculator(),
-        new TaxCalculator(),
-        new FileOrderRepository(),
-        new EmailNotification(),
-        new SMSNotification()
-    );
-}
+    private final DiscountCalculator discountCalculator;
+    private final TaxCalculator taxCalculator;
+    private final OrderRepository orderRepository;
+    private final NotificationService emailNotification;
+    private final NotificationService smsNotification;
 
-public OrderService(
-        DiscountCalculator discountCalculator,
-        TaxCalculator taxCalculator,
-        OrderRepository orderRepository,
-        NotificationService emailNotification,
-        NotificationService smsNotification) {
+    // Default constructor
+    public OrderService() {
+        this(
+                new DiscountCalculator(),
+                new TaxCalculator(),
+                new FileOrderRepository(),
+                new EmailNotification(),
+                new SMSNotification()
+        );
+    }
 
-    this.discountCalculator = discountCalculator;
-    this.taxCalculator = taxCalculator;
-    this.orderRepository = orderRepository;
-    this.emailNotification = emailNotification;
-    this.smsNotification = smsNotification;
-}
+    // Constructor injection
+    public OrderService(
+            DiscountCalculator discountCalculator,
+            TaxCalculator taxCalculator,
+            OrderRepository orderRepository,
+            NotificationService emailNotification,
+            NotificationService smsNotification) {
+
+        this.discountCalculator = discountCalculator;
+        this.taxCalculator = taxCalculator;
+        this.orderRepository = orderRepository;
+        this.emailNotification = emailNotification;
+        this.smsNotification = smsNotification;
+    }
+
     public boolean processOrder(Map<String, Object> orderData) {
 
         if (orderData == null || orderData.isEmpty()) {
@@ -61,9 +65,10 @@ public OrderService(
 
         for (Map<String, Object> item : items) {
 
-            if (item == null ||
-                !item.containsKey("price") ||
-                !item.containsKey("quantity")) {
+            if (item == null
+                    || !item.containsKey("price")
+                    || !item.containsKey("quantity")) {
+
                 System.out.println("Error: Missing item price or quantity!");
                 return false;
             }
@@ -79,6 +84,7 @@ public OrderService(
             rawTotal += price * quantity;
         }
 
+        // Calculate discount
         String customerType =
                 (String) orderData.getOrDefault("customerType", "REGULAR");
 
@@ -87,6 +93,7 @@ public OrderService(
 
         double netAmount = rawTotal - discount;
 
+        // Calculate tax
         String country =
                 (String) orderData.getOrDefault("country", "PK");
 
@@ -94,61 +101,65 @@ public OrderService(
 
         double payableAmount = netAmount + tax;
 
+        // Get payment method
         String paymentMethod =
                 (String) orderData.getOrDefault("paymentMethod", "CASH");
 
-        PaymentStrategy paymentStrategy;
+        // Validate credit card
+        if ("CREDIT_CARD".equals(paymentMethod)) {
 
-        switch (paymentMethod) {
+            String cardNumber =
+                    (String) orderData.getOrDefault("cardNumber", "");
 
-            case "CREDIT_CARD":
-                String cardNumber =
-                        (String) orderData.getOrDefault("cardNumber", "");
-
-                if (!cardNumber.matches("\\d{16}")) {
-                    System.out.println("Card declined: Must be 16 digits.");
-                    return false;
-                }
-
-                paymentStrategy = new CreditCardPayment();
-                break;
-
-            case "EASYPAISA":
-                String mobileNumber =
-                        (String) orderData.getOrDefault("mobileNumber", "");
-
-                if (!mobileNumber.matches("03\\d{9}")) {
-                    System.out.println("EasyPaisa failed: Invalid mobile number.");
-                    return false;
-                }
-
-                paymentStrategy = new EasyPaisaPayment();
-                break;
-
-            case "CASH_ON_DELIVERY":
-                paymentStrategy = new CashOnDeliveryPayment();
-                break;
-
-            default:
-                System.out.println("Error: Unsupported payment method!");
+            if (!cardNumber.matches("\\d{16}")) {
+                System.out.println("Card declined: Must be 16 digits.");
                 return false;
+            }
         }
 
+        // Validate EasyPaisa mobile number
+        if ("EASYPAISA".equals(paymentMethod)) {
+
+            String mobileNumber =
+                    (String) orderData.getOrDefault("mobileNumber", "");
+
+            if (!mobileNumber.matches("03\\d{9}")) {
+                System.out.println("EasyPaisa failed: Invalid mobile number.");
+                return false;
+            }
+        }
+
+        // Select payment strategy using factory
+        PaymentStrategyFactory factory =
+                new PaymentStrategyFactory();
+
+        PaymentStrategy paymentStrategy =
+                factory.getPaymentStrategy(paymentMethod);
+
+        if (paymentStrategy == null) {
+            System.out.println("Error: Unsupported payment method!");
+            return false;
+        }
+
+        // Process payment
         if (!paymentStrategy.pay(payableAmount)) {
             return false;
         }
 
+        // Save order
         orderRepository.saveOrder(orderData);
 
+        // Send notification
         String message = "Your order is confirmed! Payable amount: PKR "
                 + String.format("%.2f", payableAmount);
 
         String notifyChannel =
                 (String) orderData.getOrDefault("notifyChannel", "EMAIL");
 
-        if (notifyChannel.equals("EMAIL")) {
+        if ("EMAIL".equals(notifyChannel)) {
             emailNotification.sendNotification(message);
-        } else if (notifyChannel.equals("SMS")) {
+
+        } else if ("SMS".equals(notifyChannel)) {
             smsNotification.sendNotification(message);
         }
 
