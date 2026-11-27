@@ -110,4 +110,55 @@ class OrderServiceTest {
 
         assertFalse(service.processOrder(order));
     }
+    
+    @Test
+    void testMissingPrice() {
+        Map<String, Object> order = createOrder();
+
+        Map<String, Object> item = new HashMap<>();
+        item.put("quantity", 1);
+
+        order.put("items", List.of(item));
+
+        assertFalse(service.processOrder(order));
+    }
+
+    @Test
+    void testMissingQuantity() {
+        Map<String, Object> order = createOrder();
+
+        Map<String, Object> item = new HashMap<>();
+        item.put("price", 1000.0);
+
+        order.put("items", List.of(item));
+
+        assertFalse(service.processOrder(order));
+    }
+
+    @Test
+    void testZeroPrice() {
+        Map<String, Object> order = createOrder();
+
+        Map<String, Object> item = new HashMap<>();
+        item.put("price", 0.0);
+        item.put("quantity", 1);
+
+        order.put("items", List.of(item));
+
+        assertFalse(service.processOrder(order));
+    }
+
+    @Test
+    void testZeroQuantity() {
+        Map<String, Object> order = createOrder();
+
+        Map<String, Object> item = new HashMap<>();
+        item.put("price", 1000.0);
+        item.put("quantity", 0);
+
+        order.put("items", List.of(item));
+
+        assertFalse(service.processOrder(order));
+    }
+
 }
